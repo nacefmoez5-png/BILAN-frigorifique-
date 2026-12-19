@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Bilan thermique frigorifique</title>
+<meta name="claude:search" content="Calculateur de bilan thermique d’installation frigorifique pour chambres froides : parois, denrées, emballage, éclairage, personnel, renouvellement d’air, machines. Donne le bilan journalier en kJ et kW et la puissance du groupe. Plusieurs locaux, valeurs issues d’un classeur Excel.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+:root{--bg:#f4f6f8;--card:#fff;--tx:#17212b;--mu:#5d6b7a;--ac:#0b6bcb;--bd:#d9e0e7;--ok:#0a7d4f;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#10161c;--card:#19222b;--tx:#e8eef4;--mu:#93a2b1;--ac:#5aa8f5;--bd:#2b3743;--ok:#4cd199}}
+:root[data-theme="dark"]{--bg:#10161c;--card:#19222b;--tx:#e8eef4;--mu:#93a2b1;--ac:#5aa8f5;--bd:#2b3743;--ok:#4cd199}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--tx);font:15px/1.4 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;padding:12px;max-width:760px;margin:auto}
+h1{font-size:19px;margin:6px 0 10px}
+.tabs{display:flex;gap:6px;overflow-x:auto;padding-bottom:6px}
+.tab{border:1px solid var(--bd);background:var(--card);color:var(--tx);border-radius:18px;padding:7px 13px;white-space:nowrap;font-size:14px}
+.tab.on{background:var(--ac);color:#fff;border-color:var(--ac)}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:12px;margin:10px 0}
+.card h2{font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:var(--mu);margin:0 0 8px}
+.g{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:8px}
+label{display:block;font-size:12px;color:var(--mu)}
+input{width:100%;margin-top:2px;padding:8px;border:1px solid var(--bd);border-radius:8px;background:var(--bg);color:var(--tx);font-size:15px}
+.big{display:flex;gap:10px}
+.k{flex:1;text-align:center;background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:12px}
+.k b{display:block;font-size:26px;color:var(--ac)}
+.k span{font-size:12px;color:var(--mu)}
+.scroll{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:14px}
+td,th{padding:6px 4px;border-bottom:1px solid var(--bd);text-align:right}
+td:first-child,th:first-child{text-align:left}
+th{color:var(--mu);font-weight:500;font-size:12px}
+.bar{height:6px;background:var(--bd);border-radius:3px;margin-top:3px}
+.bar i{display:block;height:6px;background:var(--ac);border-radius:3px}
+.row{display:flex;gap:8px;flex-wrap:wrap}
+button.a{flex:1;border:1px solid var(--bd);background:var(--card);color:var(--tx);border-radius:10px;padding:10px;font-size:14px}
+button.d{color:#c0392b}
+.nt{font-size:12px;color:var(--mu);margin:8px 0}
+</style>
+</head>
+<body>
+<h1>Bilan thermique frigorifique</h1>
+<div class="tabs" id="tabs"></div>
+<div class="big" id="big"></div>
+<div class="card scroll"><h2>Bilan journalier</h2><table id="res"></table></div>
+<div id="form"></div>
+<div class="row">
+<button class="a" id="add">+ Nouveau local</button>
+<button class="a" id="dup">Dupliquer</button>
+<button class="a d" id="del">Supprimer</button>
+</div>
+<div class="card scroll"><h2>Récapitulatif des locaux</h2><table id="sum"></table></div>
+<p class="nt">Méthode : Q parois + denrées + emballage + éclairage + personnel + renouvellement d’air + machines + ventilation. Puissance groupe = QT ÷ (3600 × h de fonctionnement). Aucune marge de sécurité supplémentaire n’est ajoutée.</p>
+
+<script>
+var KEY='bilanthermique_v1';
+var TAB=[[5,44.4],[8.5,34.6],[10,29.5],[14,25.9],[17,23],[28,17.5],[42,13.9],[56,12],[85,9.6],[110,8.9],[140,7.2],[170,6.5],[220,5.5],[280,4.8],[420,3.8],[570,3.6],[700,3.1],[850,2.6],[1100,2.4],[1400,1.9],[2100,1.7],[2800,1.4]];
+var D={n:'Local',L:4,W:2.2,H:2.5,Ti:10,Hi:85,Te:30,He:70,Tp:30,Ts:20,Km:.43,Kp:.43,Ks:1.4,m:550,Tin:25,C1:3.7,C2:1.97,Lat:293,Tc:-1,ms:0,R:0,me:'',Ce:1.7,Pl:20,tl:1,np:0,Pp:270,tp:3,nm:0,Pm:500,tm:8,tau:'',Pv:15,hf:16};
+function mk(o){var r={};for(var k in D)r[k]=D[k];for(var k2 in o)r[k2]=o[k2];return r}
+var PRE=[
+mk({n:'Prépa froides',np:1,nm:1,tau:30}),
+mk({n:'Stock',L:4,W:3.8,Ti:2,Te:27,Tp:27,Ts:15,m:950,Tin:5,hf:18}),
+mk({n:'Négative',L:2.8,W:2,H:1.8,Ti:-20,Hi:95,Tp:30,Ts:30,Km:.25,Kp:.25,Ks:.25,m:252,ms:504,Tin:-15,Pl:15,hf:18}),
+mk({n:'BOF',L:1.8,W:1.8,H:1.8,Ti:3,Te:27,Tp:27,Ts:15,m:146,Tin:25,hf:16})
+];
+var S={rooms:PRE.slice(),cur:0};
+try{var sv=localStorage.getItem(KEY);if(sv){var p=JSON.parse(sv);if(p&&p.rooms&&p.rooms.length){S=p}}}catch(e){}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
+var GR=[['Dimensions intérieures',[['L','Longueur','m'],['W','Largeur','m'],['H','Hauteur','m']]],
+['Conditions',[['Ti','T° intérieure','°C'],['Hi','HR int.','%'],['Te','T° extérieure','°C'],['He','HR ext.','%'],['Tp','T° plafond','°C'],['Ts','T° sol','°C']]],
+['Parois (K en W/m².K)',[['Km','K murs'],['Kp','K plafond'],['Ks','K sol']]],
+['Denrées',[['m','Introduit par jour (kg)'],['Tin','T° introduction (°C)'],['C1','Cp avant cong.'],['C2','Cp après cong.'],['Lat','Chaleur latente'],['Tc','T° congélation (°C)'],['ms','Masse stockée (kg)'],['R','Respiration (kJ/kg)']]],
+['Emballage',[['me','Masse (kg, vide = 20 %)'],['Ce','Cp emballage']]],
+['Éclairage, personnel, machines',[['Pl','Éclairage (W/m²)'],['tl','Durée éclairage (h)'],['np','Personnes'],['Pp','W / personne'],['tp','Présence (h)'],['nm','Machines'],['Pm','W / machine'],['tm','Marche (h)']]],
+['Air et groupe',[['tau','Renouv. air (vide = auto)'],['Pv','Ventilation (%)'],['hf','Marche groupe (h/j)']]]];
+function psy(T,rh){var ps=T<0?611.2*Math.exp(22.46*T/(272.62+T)):611.2*Math.exp(17.62*T/(243.12+T));var pv=rh/100*ps,P=101325;var w=.622*pv/(P-pv);return{h:1.006*T+w*(2501+1.86*T),v:.287042*(T+273.15)*(1+1.6078*w)/101.325}}
+function num(x){x=parseFloat(x);return isFinite(x)?x:0}
+function calc(r){
+var L=num(r.L),W=num(r.W),H=num(r.H),Ti=num(r.Ti),Te=num(r.Te),t=86400;
+var Sg=L*W,V=Sg*H,t1=t/1000;
+var Sm=[L*H,W*H,L*H,W*H];
+var q1=0;Sm.forEach(function(s){q1+=num(r.Km)*s*(Te-Ti)*t1});
+var q2=num(r.Kp)*Sg*(num(r.Tp)-Ti)*t1,q3=num(r.Ks)*Sg*(num(r.Ts)-Ti)*t1;
+var Qp=q1+q2+q3;
+var m=num(r.m),Tin=num(r.Tin),Tc=num(r.Tc),Cc=Ti,d1=0,d2=0,lat=0;
+if(Tin>Tc){if(Ti>=Tc){d1=Tin-Ti}else{d1=Tin-Tc;lat=m*num(r.Lat);d2=Tc-Ti}}else{d2=Math.max(0,Tin-Ti)}
+var Qd=m*num(r.C1)*d1+lat+m*num(r.C2)*d2+num(r.ms)*num(r.R);
+var me=r.me===''?.2*m:num(r.me);
+var Qe=me*num(r.Ce)*Math.max(0,Tin-Ti);
+var Ql=num(r.Pl)*Sg*num(r.tl)*3.6;
+var Qs=num(r.np)*num(r.Pp)*num(r.tp)*3.6;
+var tau=r.tau===''?0:num(r.tau);
+if(!tau){tau=TAB[0][1];TAB.forEach(function(a){if(V>=a[0])tau=a[1]})}
+var pi=psy(Ti,num(r.Hi)),pe=psy(Te,num(r.He));
+var Qr=V*tau/pi.v*(pe.h-pi.h);
+var Qm=num(r.nm)*num(r.Pm)*num(r.tm)*3.6;
+var Qv=(Qp+Qd+Qe+Ql+Qs+Qr+Qm)*num(r.Pv)/100;
+var QT=Qp+Qd+Qe+Ql+Qs+Qr+Qm+Qv;
+var hf=num(r.hf)||24;
+var Fo=QT/(3600*hf);
+return{V:V,Sg:Sg,tau:tau,rows:[['Parois',Qp],['Denrées',Qd],['Emballage',Qe],['Éclairage',Ql],['Personnel',Qs],['Renouvellement d’air',Qr],['Machines',Qm],['Ventilation',Qv]],QT:QT,kW:QT/t,Fo:Fo,wm3:V?Fo*1000/V:0}}
+function f0(x){return Math.round(x).toLocaleString('fr-FR')}
+function f2(x){return x.toLocaleString('fr-FR',{minimumFractionDigits:2,maximumFractionDigits:2})}
+function renderTabs(){var h='';S.rooms.forEach(function(r,i){h+='<button class="tab'+(i==S.cur?' on':'')+'" data-i="'+i+'">'+r.n+'</button>'});document.getElementById('tabs').innerHTML=h}
+function renderForm(){var r=S.rooms[S.cur],h='<div class="card"><h2>Nom du local</h2><input data-k="n" value="'+r.n+'"></div>';
+GR.forEach(function(g){h+='<div class="card"><h2>'+g[0]+'</h2><div class="g">';g[1].forEach(function(f){h+='<label>'+f[1]+(f[2]?' ('+f[2]+')':'')+'<input inputmode="decimal" data-k="'+f[0]+'" value="'+r[f[0]]+'"></label>'});h+='</div></div>'});
+document.getElementById('form').innerHTML=h}
+function renderRes(){
+var r=S.rooms[S.cur],c=calc(r);
+document.getElementById('big').innerHTML='<div class="k"><b>'+f2(c.Fo)+'</b><span>kW groupe ('+f0(c.wm3)+' W/m³)</span></div><div class="k"><b>'+f2(c.kW)+'</b><span>kW moyen ('+f0(c.QT)+' kJ/j)</span></div>';
+var h='<tr><th>Poste</th><th>kJ/j</th><th>kW</th><th>%</th></tr>';
+c.rows.forEach(function(x){var p=c.QT?x[1]/c.QT*100:0;h+='<tr><td>'+x[0]+'<div class="bar"><i style="width:'+Math.max(0,Math.min(100,p))+'%"></i></div></td><td>'+f0(x[1])+'</td><td>'+f2(x[1]/86400)+'</td><td>'+p.toFixed(1).replace('.',',')+'</td></tr>'});
+h+='<tr><td><b>Total QT</b></td><td><b>'+f0(c.QT)+'</b></td><td><b>'+f2(c.kW)+'</b></td><td>100</td></tr>';
+h+='<tr><td colspan="4" class="nt">Volume '+f2(c.V)+' m³ · sol '+f2(c.Sg)+' m² · renouvellement d’air '+f2(c.tau)+' vol/j</td></tr>';
+document.getElementById('res').innerHTML=h;
+var s='<tr><th>Local</th><th>QT kJ/j</th><th>Groupe kW</th></tr>',tot=0,tf=0;
+S.rooms.forEach(function(x){var q=calc(x);tot+=q.QT;tf+=q.Fo;s+='<tr><td>'+x.n+'</td><td>'+f0(q.QT)+'</td><td>'+f2(q.Fo)+'</td></tr>'});
+s+='<tr><td><b>Total</b></td><td><b>'+f0(tot)+'</b></td><td><b>'+f2(tf)+'</b></td></tr>';
+document.getElementById('sum').innerHTML=s}
+function all(){renderTabs();renderForm();renderRes()}
+document.getElementById('tabs').addEventListener('click',function(e){var b=e.target.closest('.tab');if(b){S.cur=+b.dataset.i;save();all()}});
+document.getElementById('form').addEventListener('input',function(e){var k=e.target.dataset.k;if(!k)return;var v=e.target.value.replace(',','.');var r=S.rooms[S.cur];
+if(k=='n'){r.n=e.target.value||'Local';renderTabs()}else if((k=='tau'||k=='me')&&v.trim()===''){r[k]=''}else{r[k]=isFinite(parseFloat(v))?parseFloat(v):0}
+save();renderRes()});
+document.getElementById('add').onclick=function(){S.rooms.push(mk({n:'Local '+(S.rooms.length+1)}));S.cur=S.rooms.length-1;save();all()};
+document.getElementById('dup').onclick=function(){var c=mk(S.rooms[S.cur]);c.n+=' (copie)';S.rooms.push(c);S.cur=S.rooms.length-1;save();all()};
+document.getElementById('del').onclick=function(){if(S.rooms.length<2)return;if(this.dataset.s!='1'){this.dataset.s='1';this.textContent='Confirmer ?';var b=this;setTimeout(function(){b.dataset.s='';b.textContent='Supprimer'},3000);return}
+S.rooms.splice(S.cur,1);S.cur=0;this.dataset.s='';this.textContent='Supprimer';save();all()};
+all();
+</script>
+</body>
+</html>
